@@ -9,13 +9,13 @@ Makes sure the check-out date is after the check-in date. Without valid dates, t
 Runs automatically when a room is assigned or changed. If another active booking already has the same room on any of the same nights, the change is cancelled and an error message is shown. Cancelled bookings are ignored.
 
 **Procedure:** `Procedure_AssignRoomToBooking`
-Staff enter the booked room and the room they want to assign. The procedure checks that the room is in the correct hotel, is the category the guest booked and is not under maintenance. It then assigns the room.
+Staff enter the booked room and the room they want to assign. The procedure checks that the booking is still active, and that the room is in the correct hotel, is the category the guest booked and is not under maintenance. It then assigns the room.
 
 ### How they work together
 
 1. The constraint has already made sure the booking dates are valid.
 2. Staff run the procedure to assign a room.
-3. The procedure checks the hotel, category and maintenance, then saves the room.
+3. The procedure checks the booking, hotel, category and maintenance, then saves the room.
 4. The trigger runs by itself and blocks the change if the room is already taken.
 
 ### Example
