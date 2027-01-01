@@ -1,0 +1,28 @@
+# Business Rules
+
+## Business Rule 1: A room cannot be given to two active bookings for the same night
+
+**Constraint:** `Constraint_CheckOutAfterCheckIn` (on `Reservation`)
+Makes sure the check-out date is after the check-in date. Without valid dates, the system cannot tell whether two stays overlap.
+
+**Trigger:** `Trigger_PreventRoomDoubleBooking` (on `ReservationRoom`)
+Runs automatically when a room is assigned or changed. If another active booking already has the same room on any of the same nights, the change is cancelled and an error message is shown. Cancelled bookings are ignored.
+
+**Procedure:** `Procedure_AssignRoomToBooking`
+Staff enter the booked room and the room they want to assign. The procedure checks that the room is in the correct hotel, is the category the guest booked and is not under maintenance. It then assigns the room.
+
+### How they work together
+
+1. The constraint has already made sure the booking dates are valid.
+2. Staff run the procedure to assign a room.
+3. The procedure checks the hotel, category and maintenance, then saves the room.
+4. The trigger runs by itself and blocks the change if the room is already taken.
+
+### Example
+
+Room 101 is assigned to Ali from 10 to 12 January.
+
+| New booking for Room 101 | Result | Reason |
+|---|---|---|
+| Siti, 11 to 13 January | Blocked | Both would use the room on the night of 11 January |
+| Ben, 12 to 14 January | Allowed | Ali leaves on 12 January, so the room is free that night |
