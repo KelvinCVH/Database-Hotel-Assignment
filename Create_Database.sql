@@ -16,55 +16,55 @@ GO
 ------------ Hotel and rooms ----------
 CREATE TABLE Hotel (
     HotelID             INT IDENTITY(1,1) PRIMARY KEY,
-    HotelName           VARCHAR(100),
-    Country             VARCHAR(50),
-    StandardCheckInTime TIME,
-    CheckInDeadline     TIME
+    HotelName           VARCHAR(100) NOT NULL,
+    Country             VARCHAR(50) NOT NULL,
+    StandardCheckInTime TIME NOT NULL,
+    CheckInDeadline     TIME NOT NULL
 );
 GO
 
 CREATE TABLE RoomCategory (
     CategoryID   INT IDENTITY(1,1) PRIMARY KEY,
-    CategoryName VARCHAR(50)
+    CategoryName VARCHAR(50) NOT NULL,
 );
 GO
 
 CREATE TABLE Room (
     RoomID       INT IDENTITY(1,1) PRIMARY KEY,
-    HotelID      INT REFERENCES Hotel(HotelID),
-    CategoryID   INT REFERENCES RoomCategory(CategoryID),
-    RoomNumber   VARCHAR(10),
-    MaxOccupancy INT,
-    IsAccessible BIT
+    HotelID      INT NOT NULL REFERENCES Hotel(HotelID),
+    CategoryID   INT NOT NULL REFERENCES RoomCategory(CategoryID),
+    RoomNumber   VARCHAR(10) NOT NULL,
+    MaxOccupancy INT NOT NULL,
+    IsAccessible BIT NOT NULL,
 );
 GO
 
 CREATE TABLE RoomRate (
-    HotelID             INT REFERENCES Hotel(HotelID),
-    CategoryID          INT REFERENCES RoomCategory(CategoryID),
-    WeekdayRatePerNight DECIMAL(10,2),
-    WeekendRatePerNight DECIMAL(10,2),
+    HotelID             INT NOT NULL REFERENCES Hotel(HotelID),
+    CategoryID          INT NOT NULL REFERENCES RoomCategory(CategoryID),
+    WeekdayRatePerNight DECIMAL(10,2) NOT NULL,
+    WeekendRatePerNight DECIMAL(10,2) NOT NULL,
     PRIMARY KEY (HotelID, CategoryID)
 );
 GO
 
 CREATE TABLE Maintenance (
     MaintenanceID   INT IDENTITY(1,1) PRIMARY KEY,
-    RoomID          INT REFERENCES Room(RoomID),
-    StartDate       DATE,
-    ExpectedEndDate DATE,
-    ActualEndDate   DATE,
-    Reason          VARCHAR(100),
-    HotelName       VARCHAR(100),
-    RoomNumber      VARCHAR(10)
+    RoomID          INT NOT NULL REFERENCES Room(RoomID),
+    StartDate       DATE NOT NULL,
+    ExpectedEndDate DATE NOT NULL,
+    ActualEndDate   DATE NULL,
+    Reason          VARCHAR(100) NOT NULL,
+    HotelName       VARCHAR(100) NOT NULL,
+    RoomNumber      VARCHAR(10) NOT NULL
 );
 GO
 
 ------------ Guests and reservations ----------
 CREATE TABLE Guest (
     GuestID      INT IDENTITY(1,1) PRIMARY KEY,
-    GuestName    VARCHAR(100),
-    DateOfBirth  DATE,
+    GuestName    VARCHAR(100) NOT NULL,
+    DateOfBirth  DATE NOT NULL,
     EmailAddress VARCHAR(100),
     PhoneNumber  VARCHAR(20),
     GuestStatus  VARCHAR(10)
@@ -73,9 +73,9 @@ GO
 
 CREATE TABLE RatePlan (
     RatePlanID           INT IDENTITY(1,1) PRIMARY KEY,
-    PlanName             VARCHAR(50),
-    NoShowChargePercent  DECIMAL(5,2),
-    ChildDiscountPercent DECIMAL(5,2)
+    PlanName             VARCHAR(50) NOT NULL,
+    NoShowChargePercent  DECIMAL(5,2) NOT NULL,
+    ChildDiscountPercent DECIMAL(5,2) NOT NULL
 );
 GO
 
@@ -83,19 +83,19 @@ GO
 -- contain PlannedCheckInDate, the partitioning column
 CREATE TABLE Reservation (
     ReservationID          INT IDENTITY(1,1) PRIMARY KEY NONCLUSTERED ON [PRIMARY],
-    BookedByGuestID        INT REFERENCES Guest(GuestID),
-    HotelID                INT REFERENCES Hotel(HotelID),
-    RatePlanID             INT REFERENCES RatePlan(RatePlanID),
-    BookingDateTime        DATETIME,
-    PlannedCheckInDate     DATE,
-    PlannedCheckOutDate    DATE,
-    Status                 VARCHAR(20),
-    ActualCheckInDateTime  DATETIME,
-    ActualCheckOutDateTime DATETIME,
-    DiscountAmount         DECIMAL(10,2),
-    CancellationReason     VARCHAR(20),
-    CancellationDateTime   DATETIME,
-    CancellationCharge     DECIMAL(10,2)
+    BookedByGuestID        INT NOT NULL REFERENCES Guest(GuestID),
+    HotelID                INT NOT NULL REFERENCES Hotel(HotelID),
+    RatePlanID             INT NOT NULL REFERENCES RatePlan(RatePlanID),
+    BookingDateTime        DATETIME NOT NULL,
+    PlannedCheckInDate     DATE NOT NULL,
+    PlannedCheckOutDate    DATE NOT NULL,
+    Status                 VARCHAR(20) NOT NULL,
+    ActualCheckInDateTime  DATETIME NULL,
+    ActualCheckOutDateTime DATETIME NULL,
+    DiscountAmount        DECIMAL(10,2) NOT NULL,
+    CancellationReason    VARCHAR(20) NULL,
+    CancellationDateTime  DATETIME NULL,
+    CancellationCharge    DECIMAL(10,2) NULL
 ) ON PS_CheckInYear (PlannedCheckInDate);
 GO
 
@@ -110,15 +110,15 @@ CREATE TABLE ReservationRoom (
     BookedCategoryID  INT REFERENCES RoomCategory(CategoryID),
     AssignedRoomID    INT REFERENCES Room(RoomID),
     BookingPrice      DECIMAL(10,2),
-    AdultCount        INT,
-    ChildCount        INT,
-    InfantCount       INT
+    AdultCount        INT NOT NULL,
+    ChildCount        INT NOT NULL,
+    InfantCount       INT NOT NULL
 );
 GO
 
 CREATE TABLE RoomOccupant (
-    ReservationRoomID INT REFERENCES ReservationRoom(ReservationRoomID),
-    GuestID           INT REFERENCES Guest(GuestID),
+    ReservationRoomID INT NOT NULL REFERENCES ReservationRoom(ReservationRoomID),
+    GuestID           INT NOT NULL REFERENCES Guest(GuestID),
     PRIMARY KEY (ReservationRoomID, GuestID)
 );
 GO
@@ -126,78 +126,78 @@ GO
 ------------ Equipment and services ----------
 CREATE TABLE HotelEquipment (
     HotelEquipmentID   INT IDENTITY(1,1) PRIMARY KEY,
-    HotelID            INT REFERENCES Hotel(HotelID),
-    EquipmentType      VARCHAR(20),
-    TotalQuantityOwned INT,
-    ChargePerNight     DECIMAL(10,2)
+    HotelID            INT NOT NULL REFERENCES Hotel(HotelID),
+    EquipmentType      VARCHAR(20) NOT NULL,
+    TotalQuantityOwned INT NOT NULL,
+    ChargePerNight     DECIMAL(10,2) NOT NULL
 );
 GO
 
 CREATE TABLE ReservationEquipment (
-    ReservationRoomID INT REFERENCES ReservationRoom(ReservationRoomID),
-    HotelEquipmentID  INT REFERENCES HotelEquipment(HotelEquipmentID),
-    QuantityRequested INT,
+    ReservationRoomID INT NOT NULL REFERENCES ReservationRoom(ReservationRoomID),
+    HotelEquipmentID  INT NOT NULL REFERENCES HotelEquipment(HotelEquipmentID),
+    QuantityRequested INT NOT NULL,
     PRIMARY KEY (ReservationRoomID, HotelEquipmentID)
 );
 GO
 
 CREATE TABLE Service (
     ServiceID     INT IDENTITY(1,1) PRIMARY KEY,
-    ServiceName   VARCHAR(100),
-    ServiceType   VARCHAR(50),
-    ChargingBasis VARCHAR(20),
-    UnitPrice     DECIMAL(10,2)
+    ServiceName   VARCHAR(100) NOT NULL,
+    ServiceType   VARCHAR(50) NOT NULL,
+    ChargingBasis VARCHAR(20) NOT NULL,
+    UnitPrice     DECIMAL(10,2) NOT NULL
 );
 GO
 
 CREATE TABLE ReservationService (
     ReservationServiceID INT IDENTITY(1,1) PRIMARY KEY,
-    ReservationID        INT REFERENCES Reservation(ReservationID),
-    HotelID              INT REFERENCES Hotel(HotelID),
-    ServiceID            INT REFERENCES Service(ServiceID),
-    ServiceDate          DATE,
-    QuantityPurchased    INT
+    ReservationID        INT NOT NULL REFERENCES Reservation(ReservationID),
+    HotelID              INT NOT NULL REFERENCES Hotel(HotelID),
+    ServiceID            INT NOT NULL REFERENCES Service(ServiceID),
+    ServiceDate          DATE NOT NULL,
+    QuantityPurchased    INT NOT NULL
 );
 GO
 
 ------------ Changes and billing ----------
 CREATE TABLE ReservationDateChange (
     DateChangeID    INT IDENTITY(1,1) PRIMARY KEY,
-    ReservationID   INT REFERENCES Reservation(ReservationID),
-    ChangeDateTime  DATETIME,
-    OldCheckInDate  DATE,
-    NewCheckInDate  DATE,
-    OldCheckOutDate DATE,
-    NewCheckOutDate DATE
+    ReservationID   INT NOT NULL REFERENCES Reservation(ReservationID),
+    ChangeDateTime  DATETIME NOT NULL,
+    OldCheckInDate  DATE NOT NULL,
+    NewCheckInDate  DATE NOT NULL,
+    OldCheckOutDate DATE NOT NULL,
+    NewCheckOutDate DATE NOT NULL
 );
 GO
 
 CREATE TABLE RoomCategoryChange (
     CategoryChangeID  INT IDENTITY(1,1) PRIMARY KEY,
-    ReservationRoomID INT REFERENCES ReservationRoom(ReservationRoomID),
-    OldCategoryID     INT REFERENCES RoomCategory(CategoryID),
-    NewCategoryID     INT REFERENCES RoomCategory(CategoryID),
-    ChangeDateTime    DATETIME
+    ReservationRoomID INT NOT NULL REFERENCES ReservationRoom(ReservationRoomID),
+    OldCategoryID     INT NOT NULL REFERENCES RoomCategory(CategoryID),
+    NewCategoryID     INT NOT NULL REFERENCES RoomCategory(CategoryID),
+    ChangeDateTime    DATETIME NOT NULL
 );
 GO
 
 
 CREATE TABLE AdditionalCharge (
     ChargeID      INT IDENTITY(1,1) PRIMARY KEY,
-    ReservationID INT REFERENCES Reservation(ReservationID),
-    Description   VARCHAR(100),
-    Amount        DECIMAL(10,2)
+    ReservationID INT NOT NULL REFERENCES Reservation(ReservationID),
+    Description   VARCHAR(100) NOT NULL,
+    Amount        DECIMAL(10,2) NOT NULL
 );
 GO
 
 CREATE TABLE Payment (
     PaymentID           INT IDENTITY(1,1) PRIMARY KEY,
-    ReservationID       INT REFERENCES Reservation(ReservationID),
-    HotelName           VARCHAR(100),
-    TransactionType     VARCHAR(10),
-    Amount              DECIMAL(10,2),
-    Method              VARCHAR(20),
-    TransactionDateTime DATETIME
+    ReservationID       INT NOT NULL REFERENCES Reservation(ReservationID),
+    HotelName           VARCHAR(100) NOT NULL,
+    TransactionType     VARCHAR(10) NOT NULL,
+    Amount              DECIMAL(10,2) NOT NULL,
+    Method              VARCHAR(20) NOT NULL,
+    TransactionDateTime DATETIME NOT NULL
 );
 GO
 
