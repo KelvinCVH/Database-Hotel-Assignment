@@ -85,3 +85,49 @@ BEGIN
     END
 END;
 GO
+
+-- Business Rule 2: Payments and refunds must be recorded so that the outstanding balance can be determined
+-- CONSTRAINT: Ensure integrity of transactions to support accurate calculations and reporting
+ALTER TABLE Payment
+ADD CONSTRAINT Constraint_Payment_TransactionIntegrity
+CHECK (
+    ReservationID IS NOT NULL
+    AND TransactionType IS NOT NULL
+    AND TransactionType IN ('Payment', 'Refund')
+    AND Amount IS NOT NULL
+    AND Amount > 0
+    AND Method IS NOT NULL
+    AND LEN(TRIM(Method)) > 0
+    AND TransactionDateTime IS NOT NULL
+);
+GO
+
+-- Business Rule 3: Rooms taken out of service for maintenance cannot be assigned to reservations during the maintenance period.
+-- TRIGGER: Prevents users from assigning a room to a reservation when the stay overlaps with the room's maintenance period.
+CREATE TRIGGER Trigger_ReservationRoom_PreventMaintenanceConflict
+ON ReservationRoom
+AFTER INSERT, UPDATE
+AS
+BEGIN
+    IF EXISTS (
+        SELECT 1
+        FROM inserted i
+        INNER JOIN Reservation r
+            ON i.ReservationID = r.ReservationID
+        INNER JOIN Maintenance m
+            ON i.AssignedRoomID = m.RoomID
+        WHERE r.Status IN ('Pending', 'Confirmed', 'Checked In')
+            AND r.PlannedCheckInDate <= COALESCE(
+                m.ActualEndDate, m.ExpectedEndDate
+            )
+            AND r.PlannedCheckOutDate > m.StartDate
+    )
+    BEGIN
+        ROLLBACK TRANSACTION;
+
+        THROW 50001,
+            'Room cannot be assigned during a maintenance period.',
+            1;
+    END;
+END;
+GO
