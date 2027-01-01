@@ -26,3 +26,33 @@ Room 101 is assigned to Ali from 10 to 12 January.
 |---|---|---|
 | Siti, 11 to 13 January | Blocked | Both would use the room on the night of 11 January |
 | Ben, 12 to 14 January | Allowed | Ali leaves on 12 January, so the room is free that night |
+
+## Business Rule 4: REservation changes and cancellations must be recorded, and late cancellations must be charged 
+
+A cancellation made less than 48 hours before the scheduled check-in is charged the first night's room rate. An earlier cancellation is free.
+
+**Constraint:** `Constraint_CancellationDetails` (on `Reservation`)
+Makes sure a cancelled or no-show reservation has a reason, the date and time it was recorded, and a charge of RM0 or more. Any other reservation must have none of these.
+
+**Trigger:** `Trigger_LogReservationDateChange` (on `Reservation`)
+Runs automatically when the stay dates of a reservation change. It saves the original and revised dates in `ReservationDateChange`.
+
+**Procedure:** `Procedure_CancelReservation`
+Staff enter the reservation they want to cancel. The procedure checks that it is Pending or Confirmed, compares the cancellation time with the scheduled check-in, calculates the charge and cancels the reservation.
+
+### How they work together
+
+1. If a guest changes the stay dates, the trigger saves the old and new dates.
+2. If a guest cancels, staff run the procedure.
+3. The procedure calculates the charge and saves all the cancellation details.
+4. The constraint blocks the change if any cancellation detail is missing or invalid.
+
+### Example
+
+Ali has booked one room. Check-in is on 10 January at 14:00, and the first night costs RM200.
+
+| Ali's action | Result | Reason |
+|---|---|---|
+| Cancels on 7 January at 10:00 | Charge is RM0 | More than 48 hours before check-in |
+| Cancels on 9 January at 10:00 | Charge is RM200 | Only 28 hours before check-in |
+| Moves check-in to 11 January | Old and new dates are saved | The trigger records the change |
