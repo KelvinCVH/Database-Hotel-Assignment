@@ -91,14 +91,9 @@ GO
 ALTER TABLE Payment
 ADD CONSTRAINT Constraint_Payment_TransactionIntegrity
 CHECK (
-    ReservationID IS NOT NULL
-    AND TransactionType IS NOT NULL
     AND TransactionType IN ('Payment', 'Refund')
-    AND Amount IS NOT NULL
     AND Amount > 0
-    AND Method IS NOT NULL
     AND LEN(TRIM(Method)) > 0
-    AND TransactionDateTime IS NOT NULL
 );
 GO
 
