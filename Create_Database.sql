@@ -106,10 +106,10 @@ GO
 
 CREATE TABLE ReservationRoom (
     ReservationRoomID INT IDENTITY(1,1) PRIMARY KEY,
-    ReservationID     INT REFERENCES Reservation(ReservationID),
-    BookedCategoryID  INT REFERENCES RoomCategory(CategoryID),
+    ReservationID     INT NOT NULL REFERENCES Reservation(ReservationID),
+    BookedCategoryID  INT NOT NULL REFERENCES RoomCategory(CategoryID),
     AssignedRoomID    INT REFERENCES Room(RoomID),
-    BookingPrice      DECIMAL(10,2),
+    BookingPrice      DECIMAL(10,2) NOT NULL,
     AdultCount        INT NOT NULL,
     ChildCount        INT NOT NULL,
     InfantCount       INT NOT NULL
