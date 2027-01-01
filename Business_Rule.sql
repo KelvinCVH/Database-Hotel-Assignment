@@ -195,3 +195,100 @@ BEGIN
     END
 END;
 GO
+
+-- Business Rule 4: Reservation changes and cancellations must be recorded, and a cancellation made
+-- less than 48 hours before the scheduled check-in is charged the first night's room rate
+-- CONSTRAINT: Ensure cancellation details are complete and match the reservation status
+ALTER TABLE Reservation
+ADD CONSTRAINT Constraint_CancellationDetails
+CHECK (
+    (Status = 'Cancelled'
+     AND CancellationReason IS NOT NULL
+     AND CancellationReason IN ('Cancelled', 'No-show')
+     AND CancellationDateTime IS NOT NULL
+     AND CancellationCharge IS NOT NULL
+     AND CancellationCharge >= 0)
+    OR
+    (Status <> 'Cancelled'
+     AND CancellationReason IS NULL
+     AND CancellationDateTime IS NULL
+     AND CancellationCharge IS NULL)
+);
+GO
+
+-- TRIGGER: Keep the original and revised dates when the stay dates of a reservation change
+CREATE TRIGGER Trigger_LogReservationDateChange
+ON Reservation
+AFTER UPDATE
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    IF UPDATE(PlannedCheckInDate) OR UPDATE(PlannedCheckOutDate)
+    BEGIN
+        -- deleted = the row before the change, inserted = the row after the change
+        INSERT INTO ReservationDateChange
+            (ReservationID, ChangeDateTime, OldCheckInDate, NewCheckInDate, OldCheckOutDate, NewCheckOutDate)
+        SELECT i.ReservationID, GETDATE(),
+               d.PlannedCheckInDate, i.PlannedCheckInDate,
+               d.PlannedCheckOutDate, i.PlannedCheckOutDate
+        FROM inserted i
+        INNER JOIN deleted d ON i.ReservationID = d.ReservationID
+        WHERE i.PlannedCheckInDate <> d.PlannedCheckInDate
+        OR i.PlannedCheckOutDate <> d.PlannedCheckOutDate;
+    END
+END;
+GO
+
+-- PROCEDURE: Help staff cancel a reservation and calculate the cancellation charge
+CREATE PROCEDURE dbo.Procedure_CancelReservation
+    @ReservationID INT,
+    @CancellationDateTime DATETIME = NULL,      -- leave empty to use the current time
+    @CancellationCharge DECIMAL(10,2) OUTPUT
+AS
+BEGIN
+    DECLARE @ScheduledCheckIn DATETIME;
+
+    IF @CancellationDateTime IS NULL
+        SET @CancellationDateTime = GETDATE();
+
+    -- Only a Pending or Confirmed reservation can be cancelled
+    IF NOT EXISTS (
+        SELECT *
+        FROM dbo.Reservation
+        WHERE ReservationID = @ReservationID
+        AND Status IN ('Pending', 'Confirmed')
+    )
+    BEGIN
+        RAISERROR('Reservation not found or cannot be cancelled.', 14, 1);
+        RETURN -1;
+    END
+
+    -- Scheduled check-in = planned date + the hotel's standard check-in time
+    SELECT @ScheduledCheckIn = CAST(r.PlannedCheckInDate AS DATETIME) + CAST(h.StandardCheckInTime AS DATETIME)
+    FROM dbo.Reservation r
+    INNER JOIN dbo.Hotel h ON r.HotelID = h.HotelID
+    WHERE r.ReservationID = @ReservationID;
+
+    -- Less than 48 hours: charge the first night of every booked room
+    IF @CancellationDateTime > DATEADD(HOUR, -48, @ScheduledCheckIn)
+        SELECT @CancellationCharge = SUM(CASE WHEN DATENAME(WEEKDAY, r.PlannedCheckInDate) IN ('Saturday', 'Sunday')
+                                              THEN rt.WeekendRatePerNight
+                                              ELSE rt.WeekdayRatePerNight END)
+        FROM dbo.Reservation r
+        INNER JOIN dbo.ReservationRoom rr ON r.ReservationID = rr.ReservationID
+        INNER JOIN dbo.RoomRate rt ON rt.HotelID = r.HotelID AND rt.CategoryID = rr.BookedCategoryID
+        WHERE r.ReservationID = @ReservationID;
+    ELSE
+        SET @CancellationCharge = 0;
+
+    UPDATE dbo.Reservation
+    SET Status = 'Cancelled',
+        CancellationReason = 'Cancelled',
+        CancellationDateTime = @CancellationDateTime,
+        CancellationCharge = @CancellationCharge
+    WHERE ReservationID = @ReservationID;
+
+    RETURN 0;
+END;
+GO
