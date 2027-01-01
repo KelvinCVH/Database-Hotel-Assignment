@@ -43,7 +43,7 @@ GO
 -- PART 2: number of rows
 SELECT COUNT(*) AS TotalGuests FROM Guest;                 -- 1885
 SELECT COUNT(*) AS TotalReservations FROM Reservation;     -- 6061
-SELECT COUNT(*) AS TotalPayments FROM Payment;             -- 9288
+SELECT COUNT(*) AS TotalPayments FROM Payment;             -- 9290
 GO
 
 -- PART 3: the copied and combined columns are correct. Every result should be 0.

@@ -105,15 +105,14 @@ ON PS_CheckInYear (PlannedCheckInDate);
 GO
 
 CREATE TABLE ReservationRoom (
-    ReservationRoomID         INT IDENTITY(1,1) PRIMARY KEY,
-    ReservationID             INT REFERENCES Reservation(ReservationID),
-    BookedCategoryID          INT REFERENCES RoomCategory(CategoryID),
-    AssignedRoomID            INT REFERENCES Room(RoomID),
-    AgreedWeekdayRatePerNight DECIMAL(10,2),
-    AgreedWeekendRatePerNight DECIMAL(10,2),
-    AdultCount                INT,
-    ChildCount                INT,
-    InfantCount               INT
+    ReservationRoomID INT IDENTITY(1,1) PRIMARY KEY,
+    ReservationID     INT REFERENCES Reservation(ReservationID),
+    BookedCategoryID  INT REFERENCES RoomCategory(CategoryID),
+    AssignedRoomID    INT REFERENCES Room(RoomID),
+    BookingPrice      DECIMAL(10,2),
+    AdultCount        INT,
+    ChildCount        INT,
+    InfantCount       INT
 );
 GO
 
@@ -135,20 +134,19 @@ CREATE TABLE HotelEquipment (
 GO
 
 CREATE TABLE ReservationEquipment (
-    ReservationRoomID    INT REFERENCES ReservationRoom(ReservationRoomID),
-    HotelEquipmentID     INT REFERENCES HotelEquipment(HotelEquipmentID),
-    QuantityRequested    INT,
-    AgreedChargePerNight DECIMAL(10,2),
+    ReservationRoomID INT REFERENCES ReservationRoom(ReservationRoomID),
+    HotelEquipmentID  INT REFERENCES HotelEquipment(HotelEquipmentID),
+    QuantityRequested INT,
     PRIMARY KEY (ReservationRoomID, HotelEquipmentID)
 );
 GO
 
 CREATE TABLE Service (
-    ServiceID        INT IDENTITY(1,1) PRIMARY KEY,
-    ServiceName      VARCHAR(100),
-    ServiceType      VARCHAR(50),
-    ChargingBasis    VARCHAR(20),
-    CurrentUnitPrice DECIMAL(10,2)
+    ServiceID     INT IDENTITY(1,1) PRIMARY KEY,
+    ServiceName   VARCHAR(100),
+    ServiceType   VARCHAR(50),
+    ChargingBasis VARCHAR(20),
+    UnitPrice     DECIMAL(10,2)
 );
 GO
 
@@ -158,8 +156,7 @@ CREATE TABLE ReservationService (
     HotelID              INT REFERENCES Hotel(HotelID),
     ServiceID            INT REFERENCES Service(ServiceID),
     ServiceDate          DATE,
-    QuantityPurchased    INT,
-    AgreedUnitPrice      DECIMAL(10,2)
+    QuantityPurchased    INT
 );
 GO
 

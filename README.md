@@ -5,7 +5,7 @@ Hotel management database for the Global Stay Hotel Group (GSHG), built in Micro
 | File | What it does |
 |---|---|
 | `Create_Database.sql` | Creates the database `Assignment_G23_GSHG` and its 18 tables |
-| `Insert_Dummy_Data.sql` | Inserts 41,509 rows of made-up data |
+| `Insert_Dummy_Data.sql` | Inserts 41,511 rows of made-up data |
 | `Check_Data.sql` | Checks that the data is correct |
 
 Run the files in this order, **one time each**. Running `Insert_Dummy_Data.sql` twice duplicates the data.
@@ -22,18 +22,18 @@ Run the files in this order, **one time each**. Running `Insert_Dummy_Data.sql` 
 | **Guest** | Manages guest details | Name, date of birth, email, phone, guest status |
 | **RatePlan** | Sets the pricing rules | No-show charge %, child discount % |
 | **Reservation** | Manages each booking from start to end | Guest, hotel, dates, status, discount, cancellation details |
-| **ReservationRoom** | Links a booking to its rooms | Category booked, room assigned, agreed rates, number of adults, children and infants |
+| **ReservationRoom** | Links a booking to its rooms | Category booked, room assigned, booking price, number of adults, children and infants |
 | **RoomOccupant** | Records who stays in each booked room | Booked room and guest |
 | **HotelEquipment** | Manages each hotel's extra beds and baby cots | Equipment type, total quantity, charge per night |
-| **ReservationEquipment** | Records equipment requested for a booked room | Equipment, quantity, agreed charge |
+| **ReservationEquipment** | Records equipment requested for a booked room | Booked room, equipment, quantity |
 | **Service** | Lists the optional services | Service name, type, charging basis, price |
-| **ReservationService** | Records services bought by a booking | Service, hotel, date, quantity, agreed price |
+| **ReservationService** | Records services bought by a booking | Service, hotel, date, quantity |
 | **ReservationDateChange** | Keeps the history of stay date changes | Old and new check-in and check-out dates |
 | **RoomCategoryChange** | Keeps the history of room category changes | Old and new category, time of change |
 | **AdditionalCharge** | Records other costs | Description and amount, such as damage or late check-out |
 | **Payment** | Records payments and refunds | Hotel name, type, amount, method, date paid |
 
-There is no Bill table. The final bill is calculated from `ReservationRoom`, `ReservationEquipment`, `ReservationService`, `AdditionalCharge`, `Reservation` (discount) and `Payment`.
+There is no Bill table. The final bill is calculated from `ReservationRoom`, `ReservationEquipment`, `HotelEquipment`, `ReservationService`, `Service`, `AdditionalCharge`, `Reservation` (discount) and `Payment`.
 
 ## 2. Data Dictionary
 
@@ -73,8 +73,8 @@ There is no Bill table. The final bill is calculated from `ReservationRoom`, `Re
 |---|---|---|---|---|
 | HotelID | PK, FK | INT | Hotel the price applies to | 1 |
 | CategoryID | PK, FK | INT | Category the price applies to | 1 |
-| WeekdayRatePerNight |  | DECIMAL(10,2) | Price per night, Sunday to Thursday (RM) | 200.00 |
-| WeekendRatePerNight |  | DECIMAL(10,2) | Price per night, Friday and Saturday (RM) | 250.00 |
+| WeekdayRatePerNight |  | DECIMAL(10,2) | Price per night, Monday to Friday (RM) | 200.00 |
+| WeekendRatePerNight |  | DECIMAL(10,2) | Price per night, Saturday and Sunday (RM) | 250.00 |
 
 ### 5. Maintenance
 
@@ -126,7 +126,7 @@ There is no Bill table. The final bill is calculated from `ReservationRoom`, `Re
 | DiscountAmount |  | DECIMAL(10,2) | Discount given (RM) | 0.00 |
 | CancellationReason |  | VARCHAR(20) | Cancelled or No-show (NULL if the booking was not cancelled) | No-show * |
 | CancellationDateTime |  | DATETIME | When the cancellation or no-show was recorded | 2024-02-14 22:05 * |
-| CancellationCharge |  | DECIMAL(10,2) | Cancellation or no-show charge (RM) | 294.80 * |
+| CancellationCharge |  | DECIMAL(10,2) | Cancellation or no-show charge (RM) | 335.00 * |
 
 \* From reservation 27. Reservation 1 was completed normally, so these columns are NULL.
 
@@ -138,8 +138,7 @@ There is no Bill table. The final bill is calculated from `ReservationRoom`, `Re
 | ReservationID | FK | INT | Booking it belongs to | 1 |
 | BookedCategoryID | FK | INT | Room category the guest booked | 1 |
 | AssignedRoomID | FK | INT | Actual room given (NULL until assigned) | 61 |
-| AgreedWeekdayRatePerNight |  | DECIMAL(10,2) | Weekday price agreed at booking (RM) | 167.20 |
-| AgreedWeekendRatePerNight |  | DECIMAL(10,2) | Weekend price agreed at booking (RM) | 211.20 |
+| BookingPrice |  | DECIMAL(10,2) | Total room price for the whole stay (RM) | 670.00 |
 | AdultCount |  | INT | Number of guests aged 18 and above | 2 |
 | ChildCount |  | INT | Number of guests aged 2 to 17 | 0 |
 | InfantCount |  | INT | Number of guests under 2 | 0 |
@@ -168,7 +167,6 @@ There is no Bill table. The final bill is calculated from `ReservationRoom`, `Re
 | ReservationRoomID | PK, FK | INT | Booked room that requested it | 9 |
 | HotelEquipmentID | PK, FK | INT | Equipment requested | 11 |
 | QuantityRequested |  | INT | Number requested | 1 |
-| AgreedChargePerNight |  | DECIMAL(10,2) | Price per night agreed at booking (RM) | 114.00 |
 
 ### 13. Service
 
@@ -178,7 +176,7 @@ There is no Bill table. The final bill is calculated from `ReservationRoom`, `Re
 | ServiceName |  | VARCHAR(100) | Name of the service | Buffet Breakfast |
 | ServiceType |  | VARCHAR(50) | Group it belongs to | Breakfast |
 | ChargingBasis |  | VARCHAR(20) | Per Person, Per Room or Per Reservation | Per Person |
-| CurrentUnitPrice |  | DECIMAL(10,2) | Current price per unit (RM) | 35.00 |
+| UnitPrice |  | DECIMAL(10,2) | Price per unit (RM) | 35.00 |
 
 ### 14. ReservationService
 
@@ -190,7 +188,6 @@ There is no Bill table. The final bill is calculated from `ReservationRoom`, `Re
 | ServiceID | FK | INT | Service bought | 1 |
 | ServiceDate |  | DATE | Date of the service | 2024-01-14 |
 | QuantityPurchased |  | INT | Units charged (people, rooms or nights already included) | 2 |
-| AgreedUnitPrice |  | DECIMAL(10,2) | Price per unit when bought (RM) | 35.00 |
 
 ### 15. ReservationDateChange
 
@@ -231,6 +228,6 @@ There is no Bill table. The final bill is calculated from `ReservationRoom`, `Re
 | ReservationID | FK | INT | Booking it belongs to | 4 |
 | HotelName |  | VARCHAR(100) | Copied hotel name, to avoid joins | Global Stay Kuala Lumpur |
 | TransactionType |  | VARCHAR(10) | Payment (money in) or Refund (money out) | Payment |
-| Amount |  | DECIMAL(10,2) | Amount paid or refunded (RM) | 237.60 |
+| Amount |  | DECIMAL(10,2) | Amount paid or refunded (RM) | 294.00 |
 | Method |  | VARCHAR(20) | How it was paid | Debit Card |
 | TransactionDateTime |  | DATETIME | When it was paid or refunded | 2023-10-18 10:08 |
