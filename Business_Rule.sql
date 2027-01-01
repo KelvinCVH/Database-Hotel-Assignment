@@ -102,32 +102,101 @@ CHECK (
 );
 GO
 
+-- PROCEDURE: Help user process payments / transactions.
+CREATE PROCEDURE Procedure_ProcessPayment
+    @ReservationID INT,
+    @TransactionType VARCHAR(10),
+    @Amount DECIMAL(10,2),
+    @Method VARCHAR(20)
+AS
+BEGIN
+    DECLARE @HotelName VARCHAR(100);
+    DECLARE @NetPaid DECIMAL(38,2);
+
+    BEGIN TRY
+        BEGIN TRANSACTION;
+
+        -- Retrieve the hotel and lock the reservation
+        SELECT @HotelName = h.HotelName
+        FROM Reservation r WITH (UPDLOCK)
+        INNER JOIN Hotel h ON r.HotelID = h.HotelID
+        WHERE r.ReservationID = @ReservationID;
+
+        IF @HotelName IS NULL
+            THROW 50001, 'Reservation or hotel not found.', 1;
+
+        -- Validate refund amount
+        IF @TransactionType = 'Refund'
+        BEGIN
+            SELECT @NetPaid = ISNULL(SUM(
+                CASE
+                    WHEN TransactionType = 'Payment' THEN Amount
+                    ELSE -Amount
+                END
+            ), 0)
+            FROM Payment
+            WHERE ReservationID = @ReservationID;
+
+            IF @Amount > @NetPaid
+                THROW 50002, 'Refund exceeds the net amount paid.', 1;
+        END
+
+        -- Record the payment or refund
+        INSERT INTO Payment (
+            ReservationID,
+            HotelName,
+            TransactionType,
+            Amount,
+            Method,
+            TransactionDateTime
+        )
+        VALUES (
+            @ReservationID,
+            @HotelName,
+            @TransactionType,
+            @Amount,
+            @Method,
+            GETDATE()
+        );
+
+        COMMIT TRANSACTION;
+
+        PRINT 'Transaction recorded successfully.';
+    END TRY
+    BEGIN CATCH
+        IF @@TRANCOUNT > 0
+            ROLLBACK TRANSACTION;
+
+        THROW;
+    END CATCH
+END;
+GO
+
 -- Business Rule 3: Rooms taken out of service for maintenance cannot be assigned to reservations during the maintenance period.
--- TRIGGER: Prevents users from assigning a room to a reservation when the stay overlaps with the room's maintenance period.
-CREATE TRIGGER Trigger_ReservationRoom_PreventMaintenanceConflict
-ON ReservationRoom
+-- TRIGGER: prevents a room from being scheduled for maintenance when its maintenance period overlaps an active reservation assigned to that room.
+CREATE TRIGGER Trigger_PreventMaintenanceConflict
+ON Maintenance
 AFTER INSERT, UPDATE
 AS
 BEGIN
+    SET NOCOUNT ON;
+
     IF EXISTS (
         SELECT 1
         FROM inserted i
+        INNER JOIN ReservationRoom rr
+            ON i.RoomID = rr.AssignedRoomID
         INNER JOIN Reservation r
-            ON i.ReservationID = r.ReservationID
-        INNER JOIN Maintenance m
-            ON i.AssignedRoomID = m.RoomID
+            ON rr.ReservationID = r.ReservationID
         WHERE r.Status IN ('Pending', 'Confirmed', 'Checked In')
-            AND r.PlannedCheckInDate <= COALESCE(
-                m.ActualEndDate, m.ExpectedEndDate
-            )
-            AND r.PlannedCheckOutDate > m.StartDate
+        AND r.PlannedCheckInDate <= 
+            COALESCE(i.ActualEndDate, i.ExpectedEndDate)
+        AND r.PlannedCheckOutDate > i.StartDate
     )
     BEGIN
-        ROLLBACK TRANSACTION;
-
         THROW 50001,
-            'Room cannot be assigned during a maintenance period.',
+            'Maintenance overlaps with an active room reservation.',
             1;
-    END;
+    END
 END;
 GO
