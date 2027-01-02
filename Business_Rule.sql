@@ -91,7 +91,7 @@ GO
 ALTER TABLE Payment
 ADD CONSTRAINT Constraint_Payment_TransactionIntegrity
 CHECK (
-    AND TransactionType IN ('Payment', 'Refund')
+    TransactionType IN ('Payment', 'Refund')
     AND Amount > 0
     AND LEN(TRIM(Method)) > 0
 );
@@ -174,8 +174,6 @@ ON Maintenance
 AFTER INSERT, UPDATE
 AS
 BEGIN
-    SET NOCOUNT ON;
-
     IF EXISTS (
         SELECT 1
         FROM inserted i
