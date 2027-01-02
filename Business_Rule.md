@@ -56,3 +56,37 @@ Ali has booked one room. Check-in is on 10 January at 14:00, and the first night
 | Cancels on 7 January at 10:00 | Charge is RM0 | More than 48 hours before check-in |
 | Cancels on 9 January at 10:00 | Charge is RM200 | Only 28 hours before check-in |
 | Moves check-in to 11 January | Old and new dates are saved | The trigger records the change |
+
+## Business Rule 5: Every guest staying in a room must be recorded, with at least one adult and no more guests than the room allows
+
+Age is worked out on the planned check-in date. An infant is under 2, a child is 2 to 17, and an adult is 18 or above. All three count towards the maximum occupancy.
+
+**Constraint:** `Constraint_ValidGuestCount` (on `ReservationRoom`)
+Makes sure every booked room has at least one adult, and that the number of children and infants is never negative.
+
+**Trigger:** `Trigger_PreventOverOccupancy` (on `ReservationRoom`)
+Runs automatically when a booked room is added or changed. If the total number of adults, children and infants is more than the maximum occupancy of the assigned room, the change is cancelled and an error message is shown. If no room is assigned yet, the check is done when a room is assigned.
+
+**Procedure:** `Procedure_AddGuestToRoom`
+Staff enter the booked room and the guest they want to add. The procedure checks that the booking is still active, that the guest exists and that the guest is not already recorded in that room. It then records the guest in `RoomOccupant` and updates the number of adults, children and infants.
+
+### How they work together
+
+1. The guest record, reservation and booked room are created first.
+2. Staff run the procedure once for each person staying in the room, starting with an adult.
+3. The procedure records the guest and counts everyone in the room again.
+4. The constraint blocks the change if the room has no adult.
+5. The trigger blocks the change if the assigned room has too many guests.
+6. If the change is blocked, the guest is not saved.
+
+### Example
+
+Ali has booked one room. The assigned room allows 3 guests, and no one has been recorded yet.
+
+| Action | Result | Reason |
+|---|---|---|
+| Add Ali's son, aged 9, first | Blocked by the constraint | The room would have no adult |
+| Add Ali, aged 40 | Allowed | 1 adult |
+| Add Ali's son, aged 9 | Allowed | 1 adult and 1 child |
+| Add Ali's daughter, aged 1 | Allowed | 1 adult, 1 child and 1 infant, so the room is full |
+| Add Ali's mother, aged 65 | Blocked by the trigger | 4 guests is more than the maximum of 3 |

@@ -292,3 +292,108 @@ BEGIN
     RETURN 0;
 END;
 GO
+
+
+-- Business Rule 5: Every guest staying in a room must be recorded, each room must have at least
+-- one adult, and the number of guests must not exceed the room's maximum occupancy
+
+-- 1. CONSTRAINT: a booked room needs at least one adult, and no count can be negative
+ALTER TABLE ReservationRoom
+ADD CONSTRAINT Constraint_ValidGuestCount
+CHECK (AdultCount >= 1 AND ChildCount >= 0 AND InfantCount >= 0);
+GO
+
+-- 2. TRIGGER: block a booked room that has more guests than its assigned room allows
+CREATE TRIGGER Trigger_PreventOverOccupancy
+ON ReservationRoom
+AFTER INSERT, UPDATE
+AS
+BEGIN
+
+    -- If no room is assigned yet, the INNER JOIN finds nothing and the check is skipped.
+    -- It runs again when a room is assigned, because that is also an UPDATE
+    IF EXISTS (
+        SELECT *
+        FROM inserted i
+        INNER JOIN Room rm ON i.AssignedRoomID = rm.RoomID
+        WHERE i.AdultCount + i.ChildCount + i.InfantCount > rm.MaxOccupancy
+    )
+    BEGIN
+        THROW 50005, 'Number of guests exceeds the maximum occupancy of the room.', 1;
+    END
+END;
+GO
+
+-- 3. PROCEDURE: record a guest in a booked room and update the guest counts
+CREATE PROCEDURE Procedure_AddGuestToRoom
+    @ReservationRoomID INT,
+    @GuestID INT
+AS
+BEGIN
+
+    DECLARE @CheckInDate DATE;
+
+    BEGIN TRY
+        BEGIN TRANSACTION;
+
+        -- The booking must exist and still be active.
+        -- UPDLOCK makes a second user wait, so two guests cannot take the last place
+        SELECT @CheckInDate = r.PlannedCheckInDate
+        FROM ReservationRoom rr WITH (UPDLOCK)
+        INNER JOIN Reservation r ON rr.ReservationID = r.ReservationID
+        WHERE rr.ReservationRoomID = @ReservationRoomID
+        AND r.Status IN ('Pending', 'Confirmed', 'Checked In');
+
+        IF @CheckInDate IS NULL
+            THROW 50006, 'Booked room not found or booking is no longer active.', 1;
+
+        IF NOT EXISTS (SELECT * FROM Guest WHERE GuestID = @GuestID)
+            THROW 50007, 'Guest not found.', 1;
+
+        IF EXISTS (
+            SELECT *
+            FROM RoomOccupant
+            WHERE ReservationRoomID = @ReservationRoomID
+            AND GuestID = @GuestID
+        )
+            THROW 50008, 'Guest is already recorded in this room.', 1;
+
+        -- Record the guest
+        INSERT INTO RoomOccupant (ReservationRoomID, GuestID)
+        VALUES (@ReservationRoomID, @GuestID);
+
+        -- Count the recorded guests again, using each guest's age on the check-in date.
+        -- This UPDATE is checked by the constraint and the trigger
+        UPDATE rr
+        SET AdultCount  = c.Adults,
+            ChildCount  = c.Children,
+            InfantCount = c.Infants
+        FROM ReservationRoom rr
+        INNER JOIN (
+            SELECT o.ReservationRoomID,
+                   SUM(CASE WHEN DATEADD(YEAR, 18, g.DateOfBirth) <= @CheckInDate
+                            THEN 1 ELSE 0 END) AS Adults,
+                   SUM(CASE WHEN DATEADD(YEAR, 18, g.DateOfBirth) > @CheckInDate
+                             AND DATEADD(YEAR, 2, g.DateOfBirth) <= @CheckInDate
+                            THEN 1 ELSE 0 END) AS Children,
+                   SUM(CASE WHEN DATEADD(YEAR, 2, g.DateOfBirth) > @CheckInDate
+                            THEN 1 ELSE 0 END) AS Infants
+            FROM RoomOccupant o
+            INNER JOIN Guest g ON o.GuestID = g.GuestID
+            WHERE o.ReservationRoomID = @ReservationRoomID
+            GROUP BY o.ReservationRoomID
+        ) c ON rr.ReservationRoomID = c.ReservationRoomID;
+
+        COMMIT TRANSACTION;
+
+        PRINT 'Guest added successfully.';
+    END TRY
+    BEGIN CATCH
+        -- If the constraint or trigger blocks the change, the guest is not saved either
+        IF @@TRANCOUNT > 0
+            ROLLBACK TRANSACTION;
+
+        THROW;
+    END CATCH
+END;
+GO
