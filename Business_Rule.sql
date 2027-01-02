@@ -397,3 +397,91 @@ BEGIN
     END CATCH
 END;
 GO
+
+
+-- Business Rule 6: Guests can buy optional services during their stay, and each service must be
+-- recorded under the correct hotel and charged per person, per room or per reservation
+
+-- 1. CONSTRAINT: a service must use one of the three charging bases and have a price
+ALTER TABLE Service
+ADD CONSTRAINT Constraint_ValidServiceCharge
+CHECK (
+    ChargingBasis IN ('Per Person', 'Per Room', 'Per Reservation')
+    AND UnitPrice > 0
+);
+GO
+
+-- 2. TRIGGER: block a service saved under the wrong hotel or dated outside the stay.
+-- Runs when a row is added or changed. The check-out day counts as part of the stay
+CREATE TRIGGER Trigger_ValidateReservationService
+ON ReservationService
+AFTER INSERT, UPDATE
+AS
+BEGIN
+    -- HotelID is copied from Reservation (the optimization strategy), so the copy must match
+    IF EXISTS (
+        SELECT *
+        FROM inserted i
+        INNER JOIN Reservation r ON i.ReservationID = r.ReservationID
+        WHERE i.HotelID <> r.HotelID
+    )
+    BEGIN
+        THROW 50009, 'HotelID does not match the hotel of the reservation.', 1;
+    END
+
+    IF EXISTS (
+        SELECT *
+        FROM inserted i
+        INNER JOIN Reservation r ON i.ReservationID = r.ReservationID
+        WHERE i.ServiceDate < r.PlannedCheckInDate
+        OR i.ServiceDate > r.PlannedCheckOutDate
+    )
+    BEGIN
+        THROW 50010, 'Service date is outside the stay.', 1;
+    END
+END;
+GO
+
+-- 3. PROCEDURE: add a service to a reservation and work out the quantity to charge
+CREATE PROCEDURE Procedure_AddServiceToReservation
+    @ReservationID INT,
+    @ServiceID INT,
+    @ServiceDate DATE,
+    @NumberOfDays INT
+AS
+BEGIN
+    DECLARE @HotelID INT, @ChargingBasis VARCHAR(20), @People INT, @Rooms INT, @Quantity INT;
+
+    -- Step 1: get the hotel of the reservation
+    SELECT @HotelID = HotelID
+    FROM Reservation
+    WHERE ReservationID = @ReservationID
+    AND Status IN ('Pending', 'Confirmed', 'Checked In');
+
+    IF @HotelID IS NULL
+        THROW 50011, 'Reservation not found or no longer active.', 1;
+
+    -- Step 2: get how the service is charged
+    SELECT @ChargingBasis = ChargingBasis
+    FROM Service
+    WHERE ServiceID = @ServiceID;
+
+    -- Step 3: count the people and rooms. Infants are not charged
+    SELECT @People = SUM(AdultCount + ChildCount),
+           @Rooms = COUNT(*)
+    FROM ReservationRoom
+    WHERE ReservationID = @ReservationID;
+
+    -- Step 4: work out the quantity
+    IF @ChargingBasis = 'Per Person'
+        SET @Quantity = @People * @NumberOfDays;
+    ELSE IF @ChargingBasis = 'Per Room'
+        SET @Quantity = @Rooms * @NumberOfDays;
+    ELSE
+        SET @Quantity = 1;
+
+    -- Step 5: save the service. The trigger checks this row
+    INSERT INTO ReservationService (ReservationID, HotelID, ServiceID, ServiceDate, QuantityPurchased)
+    VALUES (@ReservationID, @HotelID, @ServiceID, @ServiceDate, @Quantity);
+END;
+GO

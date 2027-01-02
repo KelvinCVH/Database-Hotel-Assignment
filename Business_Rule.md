@@ -90,3 +90,44 @@ Ali has booked one room. The assigned room allows 3 guests, and no one has been 
 | Add Ali's son, aged 9 | Allowed | 1 adult and 1 child |
 | Add Ali's daughter, aged 1 | Allowed | 1 adult, 1 child and 1 infant, so the room is full |
 | Add Ali's mother, aged 65 | Blocked by the trigger | 4 guests is more than the maximum of 3 |
+
+## Business Rule 6: Guests can buy optional services during their stay, and each service must be recorded under the correct hotel and charged per person, per room or per reservation
+
+**Constraint:** `Constraint_ValidServiceCharge` (on `Service`)
+Makes sure every service is charged Per Person, Per Room or Per Reservation, and has a price above RM0. Without a valid charging basis and price, the system cannot calculate the charge.
+
+**Trigger:** `Trigger_ValidateReservationService` (on `ReservationService`)
+Runs automatically when a service is added to a reservation or changed. If the `HotelID` is not the hotel of the reservation, or the service date is outside the stay, the change is cancelled and an error message is shown. The check-in day and the check-out day both count as part of the stay.
+
+**Procedure:** `Procedure_AddServiceToReservation`
+Staff enter the reservation, the service, the date and the number of days. The procedure checks that the reservation is still active, copies its `HotelID`, works out the quantity to charge and saves the service.
+
+| Charging basis | Quantity |
+|---|---|
+| Per Person | Adults and children x number of days (infants under 2 are not charged) |
+| Per Room | Booked rooms x number of days |
+| Per Reservation | Always 1 |
+
+### How they work together
+
+1. The constraint has already made sure the service has a valid charging basis and price.
+2. Staff run the procedure to add a service.
+3. The procedure copies the `HotelID`, works out the quantity and saves the service.
+4. The trigger runs by itself and blocks the change if the hotel or the date is wrong.
+
+### Why this supports the optimization strategy
+
+`HotelID` is copied from `Reservation` into `ReservationService`, so service sales by hotel can be found without joining `Reservation`. A copied value can become wrong. The procedure fills it in correctly, and the trigger blocks a wrong value even if someone inserts the row without using the procedure.
+
+### Example
+
+Ali has booked one room at hotel 9 from 2 to 4 April, for 2 adults and 1 infant.
+
+| Action | Result | Reason |
+|---|---|---|
+| Add Buffet Breakfast (RM35) for 2 days | Quantity 4, RM140 | 2 people x 2 days |
+| Add Covered Parking (RM20) for 2 days | Quantity 2, RM40 | 1 room x 2 days |
+| Add Private Airport Pickup (RM120) | Quantity 1, RM120 | Charged once per reservation |
+| Save Ali's breakfast under hotel 2 | Blocked by the trigger | The reservation is at hotel 9 |
+| Add breakfast on 10 April | Blocked by the trigger | Ali leaves on 4 April |
+| Create a service charged Per Kilogram | Blocked by the constraint | Not one of the three charging bases |
